@@ -124,7 +124,8 @@ export const FORNECEDORES: Fornecedor[] = [
   },
   {
     categoria: 'E-mail transacional',
-    finalidade: 'Enviar convites, confirmações de conta e avisos de cobrança e de período de teste',
+    finalidade:
+      'Enviar convites, confirmações de conta, avisos de demonstrações agendadas e avisos de cobrança e de período de teste',
     nome: 'Resend, Inc.',
     pais: 'Estados Unidos',
   },

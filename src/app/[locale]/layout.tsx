@@ -29,6 +29,7 @@ const CLIENT_NAMESPACES = [
   'header',
   'languageSwitcher',
   'demoModal',
+  'scheduler',
   'videoModal',
   'contentDemo',
   'cookies',

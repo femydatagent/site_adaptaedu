@@ -975,9 +975,75 @@
   },
   "demoModal": {
     "title": "Agendar demonstração gratuita",
-    "description": "Escolha o melhor horário para uma conversa de 30 minutos com a nossa equipe.",
-    "iframeTitle": "Agenda do AdaptaEDU no Calendly",
-    "fallback": "A agenda não carregou? Abrir em nova aba"
+    "description": "Escolha um dia e um horário de 30 minutos, em horário comercial, para conversar com a equipe do AdaptaEDU."
+  },
+  "scheduler": {
+    "brand": "AdaptaEDU",
+    "heading": "Demonstração gratuita",
+    "duration": "30 minutos",
+    "videoCall": "Videochamada",
+    "timeZone": "Horário de Brasília",
+    "pitch": "Mostramos a plataforma com materiais reais e tiramos dúvidas sobre implantação na sua escola.",
+    "loading": "Carregando horários",
+    "pickDay": "Escolha um dia",
+    "pickDayHint": "Os dias em destaque têm horários livres.",
+    "availableTimes": "Horários disponíveis",
+    "next": "Próximo",
+    "fields": {
+      "name": {
+        "label": "Seu nome",
+        "placeholder": "",
+        "error": "Informe seu nome."
+      },
+      "email": {
+        "label": "E-mail",
+        "placeholder": "voce@escola.com.br",
+        "error": "E-mail inválido."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "placeholder": "(11) 98765-4321",
+        "error": "WhatsApp com DDD, ex.: (11) 98765-4321."
+      },
+      "schoolName": {
+        "label": "Escola ou rede de ensino",
+        "placeholder": "",
+        "error": "Informe a escola ou rede."
+      },
+      "notes": {
+        "label": "O que você quer ver na demonstração?",
+        "placeholder": "Ex.: adaptação de provas para alunos com TEA, número de turmas…",
+        "error": "Texto muito longo."
+      }
+    },
+    "optional": "(opcional)",
+    "back": "Trocar horário",
+    "submit": "Confirmar agendamento",
+    "submitting": "Confirmando…",
+    "errors": {
+      "validation": "Confira os campos destacados.",
+      "slot_taken": "Esse horário acabou de ser reservado. Escolha outro.",
+      "slot_unavailable": "Esse horário não está mais disponível. Escolha outro.",
+      "rate_limited": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+      "not_configured": "O agendamento online está indisponível no momento.",
+      "network": "Sem resposta do servidor. Confira sua conexão e tente novamente.",
+      "generic": "Não foi possível concluir o agendamento. Tente novamente.",
+      "loadFailed": "Não foi possível carregar os horários.",
+      "timeout": "A agenda demorou para responder.",
+      "noSlots": "Não há horários livres nas próximas semanas."
+    },
+    "fallbackHint": "Fale com a gente pelo WhatsApp e marcamos o melhor horário.",
+    "fallbackWhatsapp": "Agendar pelo WhatsApp",
+    "whatsappMessage": "Olá! Quero agendar uma demonstração do AdaptaEDU para a minha escola.",
+    "retry": "Tentar de novo",
+    "doneTitle": "Demonstração agendada",
+    "doneWhen": "{date}, das {start} às {end}",
+    "doneHint": "Enviaremos o link da videochamada para o seu e-mail. Guarde o horário na sua agenda:",
+    "addGoogle": "Google Agenda",
+    "addIcs": "Outlook / Apple (.ics)",
+    "close": "Fechar",
+    "eventTitle": "Demonstração AdaptaEDU",
+    "eventDescription": "Demonstração do AdaptaEDU para {school}. A equipe envia o link da videochamada por e-mail."
   },
   "videoModal": {
     "title": "Como funciona o AdaptaEDU",
