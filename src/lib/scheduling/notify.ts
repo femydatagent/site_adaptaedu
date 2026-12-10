@@ -50,7 +50,20 @@ function buildHtml(booking: NewBooking): string {
   return `<h2 style="font-family:sans-serif">Nova demonstração agendada</h2><table style="font-family:sans-serif;font-size:14px">${body}</table><p style="font-family:sans-serif;font-size:13px;color:#78716c">O convite (.ics) está em anexo. Envie o link da videochamada para o e-mail acima.</p>`;
 }
 
-async function postWithRetry(payload: unknown, apiKey: string): Promise<void> {
+/** Lê a mensagem de erro ou o id que o Resend devolve, sem dados pessoais. */
+async function readResendBody(res: Response): Promise<{ id?: string; message?: string }> {
+  try {
+    const body = (await res.json()) as { id?: unknown; message?: unknown };
+    return {
+      id: typeof body.id === 'string' ? body.id : undefined,
+      message: typeof body.message === 'string' ? body.message : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function postWithRetry(payload: unknown, apiKey: string): Promise<string | undefined> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
     let status: number | null = null;
@@ -61,9 +74,10 @@ async function postWithRetry(payload: unknown, apiKey: string): Promise<void> {
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (res.ok) return;
+      const body = await readResendBody(res);
+      if (res.ok) return body.id;
       status = res.status;
-      lastError = new Error(`Resend respondeu ${res.status}`);
+      lastError = new Error(`Resend respondeu ${res.status}: ${body.message ?? 'sem mensagem'}`);
     } catch (error) {
       lastError = error;
     }
@@ -81,7 +95,7 @@ export async function notifyNewBooking(booking: NewBooking, event: CalendarEvent
 
   const ics = buildIcs(event);
   try {
-    await postWithRetry(
+    const emailId = await postWithRetry(
       {
         from: process.env.BOOKING_FROM_EMAIL || 'AdaptaEDU <onboarding@resend.dev>',
         to: to.split(',').map((s) => s.trim()).filter(Boolean),
@@ -92,6 +106,7 @@ export async function notifyNewBooking(booking: NewBooking, event: CalendarEvent
       },
       apiKey,
     );
+    console.info(`Aviso de agendamento aceito pelo Resend (id ${emailId ?? 'desconhecido'})`);
     return true;
   } catch (error) {
     console.error('Aviso de agendamento não enviado:', error instanceof Error ? error.message : 'erro desconhecido');
