@@ -1,11 +1,12 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type Client } from '@libsql/client/web';
+import { DEMO_BOOKINGS_SCHEMA } from './turso-schema';
 
 /**
  * Onde as reservas ficam guardadas.
  *
- * Produção: tabela `demo_bookings` no Supabase, acessada só pelo servidor com
- * a service_role (a tabela tem RLS ligado e nenhuma policy para anon).
- * Desenvolvimento sem Supabase configurado: memória do processo, para dar
+ * Produção: tabela `demo_bookings` no Turso (libSQL), acessada só pelo
+ * servidor com TURSO_DATABASE_URL e TURSO_AUTH_TOKEN.
+ * Desenvolvimento sem Turso configurado: memória do processo, para dar
  * para testar o fluxo inteiro localmente. Em produção sem configuração, o
  * armazenamento fica indisponível e a interface mostra o caminho alternativo.
  */
@@ -24,47 +25,72 @@ export interface NewBooking {
 export type CreateResult = { ok: true; id: string } | { ok: false; reason: 'conflict' | 'error' };
 
 export interface BookingStore {
-  kind: 'supabase' | 'memory';
+  kind: 'turso' | 'memory';
   listBusy(fromIso: string, toIso: string): Promise<string[]>;
   create(booking: NewBooking): Promise<CreateResult>;
 }
 
-const UNIQUE_VIOLATION = '23505';
+/** Tempo máximo de cada chamada HTTP ao Turso. */
+const TURSO_TIMEOUT_MS = 8_000;
 
-function supabaseStore(client: SupabaseClient): BookingStore {
+const toIso = (value: string): string => new Date(value).toISOString();
+
+/**
+ * Store sobre um cliente libSQL qualquer. Recebe o cliente pronto para que os
+ * testes usem um banco em memória com o mesmo SQL de produção.
+ */
+export function tursoStore(client: Pick<Client, 'execute' | 'batch'>): BookingStore {
+  let schemaReady: Promise<unknown> | null = null;
+
+  const ensureSchema = (): Promise<unknown> => {
+    schemaReady ??= client.batch([...DEMO_BOOKINGS_SCHEMA], 'write').catch((error: unknown) => {
+      schemaReady = null; // permite nova tentativa na próxima requisição
+      throw error;
+    });
+    return schemaReady;
+  };
+
   return {
-    kind: 'supabase',
-    async listBusy(fromIso, toIso) {
-      const { data, error } = await client
-        .from('demo_bookings')
-        .select('slot_start')
-        .eq('status', 'confirmed')
-        .gte('slot_start', fromIso)
-        .lte('slot_start', toIso);
-      if (error) throw new Error(`demo_bookings select falhou: ${error.code}`);
-      return (data ?? []).map((row) => new Date(row.slot_start as string).toISOString());
+    kind: 'turso',
+    async listBusy(fromIso, toIsoLimit) {
+      await ensureSchema();
+      const rs = await client.execute({
+        sql: `SELECT slot_start FROM demo_bookings
+              WHERE status = 'confirmed' AND slot_start >= ? AND slot_start <= ?`,
+        args: [toIso(fromIso), toIso(toIsoLimit)],
+      });
+      return rs.rows.map((row) => toIso(String(row.slot_start)));
     },
     async create(booking) {
-      const { data, error } = await client
-        .from('demo_bookings')
-        .insert({
-          slot_start: booking.slotStart,
-          slot_end: booking.slotEnd,
-          name: booking.name,
-          email: booking.email,
-          whatsapp: booking.whatsapp,
-          school_name: booking.schoolName,
-          notes: booking.notes || null,
-          locale: booking.locale,
-        })
-        .select('id')
-        .single();
-      if (error) {
-        if (error.code === UNIQUE_VIOLATION) return { ok: false, reason: 'conflict' };
-        console.error('demo_bookings insert falhou:', error.code);
+      try {
+        await ensureSchema();
+        const id = crypto.randomUUID();
+        // ON CONFLICT DO NOTHING + rowsAffected = 0 identifica o horário já
+        // ocupado sem depender do texto da mensagem de erro do SQLite.
+        const rs = await client.execute({
+          sql: `INSERT INTO demo_bookings
+                  (id, slot_start, slot_end, name, email, whatsapp, school_name, notes, locale)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING`,
+          args: [
+            id,
+            toIso(booking.slotStart),
+            toIso(booking.slotEnd),
+            booking.name,
+            booking.email,
+            booking.whatsapp,
+            booking.schoolName,
+            booking.notes || null,
+            booking.locale,
+          ],
+        });
+        if (rs.rowsAffected === 0) return { ok: false, reason: 'conflict' };
+        return { ok: true, id };
+      } catch (error: unknown) {
+        const code = (error as { code?: unknown })?.code;
+        console.error('demo_bookings insert falhou:', typeof code === 'string' ? code : 'sem código');
         return { ok: false, reason: 'error' };
       }
-      return { ok: true, id: data.id as string };
     },
   };
 }
@@ -80,9 +106,9 @@ function memoryStore(): BookingStore {
 
   return {
     kind: 'memory',
-    async listBusy(fromIso, toIso) {
+    async listBusy(fromIso, toIsoLimit) {
       const from = Date.parse(fromIso);
-      const to = Date.parse(toIso);
+      const to = Date.parse(toIsoLimit);
       return [...state.bookings.keys()].filter((iso) => {
         const t = Date.parse(iso);
         return t >= from && t <= to;
@@ -96,6 +122,9 @@ function memoryStore(): BookingStore {
     },
   };
 }
+
+const fetchWithTimeout = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+  fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(TURSO_TIMEOUT_MS) });
 
 let cached: BookingStore | null | undefined;
 
@@ -114,14 +143,12 @@ export function getBookingStore(): BookingStore | null {
     return cached;
   }
 
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.TURSO_DATABASE_URL;
+  const authToken = process.env.TURSO_AUTH_TOKEN;
 
-  if (url && serviceKey) {
-    cached = supabaseStore(
-      createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }),
-    );
-  } else if (process.env.NODE_ENV !== 'production') {
+  if (url && authToken) {
+    cached = tursoStore(createClient({ url, authToken, fetch: fetchWithTimeout }));
+  } else if (!isProduction) {
     cached = memoryStore();
   } else {
     cached = null;
