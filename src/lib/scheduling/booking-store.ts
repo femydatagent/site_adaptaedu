@@ -128,6 +128,19 @@ const fetchWithTimeout = (input: RequestInfo | URL, init?: RequestInit): Promise
 
 let cached: BookingStore | null | undefined;
 
+const REQUIRED_IN_PRODUCTION = [
+  'TURSO_DATABASE_URL',
+  'TURSO_AUTH_TOKEN',
+  'RESEND_API_KEY',
+  'BOOKING_NOTIFY_EMAIL',
+] as const;
+
+/** Loga só os NOMES das variáveis ausentes (nunca valores), para diagnosticar o 503. */
+function warnMissingConfig(): void {
+  const missing = REQUIRED_IN_PRODUCTION.filter((name) => !process.env[name]);
+  console.warn(`agendamento desligado: variáveis ausentes: ${missing.join(', ') || 'nenhuma'}`);
+}
+
 /**
  * Retorna null quando o agendamento online não deve aceitar reservas:
  * produção sem onde gravar, ou sem como avisar a equipe (uma reserva que
@@ -139,6 +152,7 @@ export function getBookingStore(): BookingStore | null {
   const isProduction = process.env.NODE_ENV === 'production';
   const canNotify = Boolean(process.env.RESEND_API_KEY && process.env.BOOKING_NOTIFY_EMAIL);
   if (isProduction && !canNotify) {
+    warnMissingConfig();
     cached = null;
     return cached;
   }
@@ -151,6 +165,7 @@ export function getBookingStore(): BookingStore | null {
   } else if (!isProduction) {
     cached = memoryStore();
   } else {
+    warnMissingConfig();
     cached = null;
   }
   return cached;
