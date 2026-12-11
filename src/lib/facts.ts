@@ -17,7 +17,6 @@ export const SITE_NAME = 'AdaptaEDU';
 
 export const APP_LOGIN_URL = 'https://app.adaptaedu.com/auth/login';
 export const APP_SIGNUP_URL = 'https://app.adaptaedu.com/auth/sign-up';
-export const CALENDLY_URL = 'https://calendly.com/fernando-outa-adaptaedu/30min';
 export const DEMO_VIDEO_ID = 'OmWTVbUAGVk';
 
 export const FOUNDING_YEAR = '2024';

@@ -975,9 +975,75 @@
   },
   "demoModal": {
     "title": "Book a free demo",
-    "description": "Pick the best time for a 30-minute call with our team.",
-    "iframeTitle": "AdaptaEDU calendar on Calendly",
-    "fallback": "Calendar didn't load? Open in a new tab"
+    "description": "Pick a day and a 30-minute slot during business hours to talk with the AdaptaEDU team."
+  },
+  "scheduler": {
+    "brand": "AdaptaEDU",
+    "heading": "Free demo",
+    "duration": "30 minutes",
+    "videoCall": "Video call",
+    "timeZone": "Brasília time (UTC−3)",
+    "pitch": "We walk you through the platform with real materials and answer questions about rolling it out at your school.",
+    "loading": "Loading available times",
+    "pickDay": "Pick a day",
+    "pickDayHint": "Highlighted days have open slots.",
+    "availableTimes": "Available times",
+    "next": "Next",
+    "fields": {
+      "name": {
+        "label": "Your name",
+        "placeholder": "",
+        "error": "Please enter your name."
+      },
+      "email": {
+        "label": "Email",
+        "placeholder": "you@school.edu",
+        "error": "Invalid email."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "placeholder": "+55 11 98765-4321",
+        "error": "Enter a WhatsApp number with area code."
+      },
+      "schoolName": {
+        "label": "School or school network",
+        "placeholder": "",
+        "error": "Please enter your school or network."
+      },
+      "notes": {
+        "label": "What would you like to see in the demo?",
+        "placeholder": "E.g. adapting tests for students with autism, number of classes…",
+        "error": "Text is too long."
+      }
+    },
+    "optional": "(optional)",
+    "back": "Change time",
+    "submit": "Confirm booking",
+    "submitting": "Confirming…",
+    "errors": {
+      "validation": "Please check the highlighted fields.",
+      "slot_taken": "That time was just booked. Please pick another.",
+      "slot_unavailable": "That time is no longer available. Please pick another.",
+      "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
+      "not_configured": "Online booking is unavailable right now.",
+      "network": "No response from the server. Check your connection and try again.",
+      "generic": "We couldn't complete the booking. Please try again.",
+      "loadFailed": "We couldn't load the available times.",
+      "timeout": "The calendar took too long to respond.",
+      "noSlots": "There are no open slots in the coming weeks."
+    },
+    "fallbackHint": "Message us on WhatsApp and we'll find a time that works.",
+    "fallbackWhatsapp": "Book via WhatsApp",
+    "whatsappMessage": "Hi! I'd like to book an AdaptaEDU demo for my school.",
+    "retry": "Try again",
+    "doneTitle": "Demo booked",
+    "doneWhen": "{date}, {start} – {end}",
+    "doneHint": "We'll email you the video call link. Save the time to your calendar:",
+    "addGoogle": "Google Calendar",
+    "addIcs": "Outlook / Apple (.ics)",
+    "close": "Close",
+    "eventTitle": "AdaptaEDU demo",
+    "eventDescription": "AdaptaEDU demo for {school}. The team will email you the video call link."
   },
   "videoModal": {
     "title": "How AdaptaEDU works",
