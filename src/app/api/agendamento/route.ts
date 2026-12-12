@@ -2,7 +2,8 @@ import { after, NextResponse } from 'next/server';
 import { bookingSchema } from '@/lib/scheduling/booking-schema';
 import { getBookingStore } from '@/lib/scheduling/booking-store';
 import { demoEvent } from '@/lib/scheduling/calendar-links';
-import { notifyNewBooking } from '@/lib/scheduling/notify';
+import { guestEventText } from '@/lib/scheduling/confirmation-email';
+import { notifyNewBooking, sendBookingConfirmation } from '@/lib/scheduling/notify';
 import { isBookableSlot, slotEnd } from '@/lib/scheduling/slots';
 
 export const dynamic = 'force-dynamic';
@@ -84,12 +85,22 @@ export async function POST(req: Request) {
       : fail(502, 'store_error', 'Não foi possível concluir o agendamento. Tente novamente.');
   }
 
-  // O aviso à equipe sai depois da resposta: um Resend lento não pode travar a confirmação.
-  const teamEvent = demoEvent(result.id, booking.slotStart, booking.slotEnd, {
+  // Os e-mails saem depois da resposta: um Resend lento não pode travar a confirmação na tela.
+  // UID próprio: se a equipe e quem agendou usam a mesma agenda, um convite não sobrescreve o outro.
+  // O de quem agendou fica com o id da reserva, igual ao .ics baixado na tela de confirmação.
+  const teamEvent = demoEvent(`${result.id}-equipe`, booking.slotStart, booking.slotEnd, {
     title: `Demo AdaptaEDU — ${booking.schoolName}`,
     description: `Demonstração para ${booking.name} (${booking.schoolName}). Enviar o link da videochamada para ${booking.email}.`,
   });
-  after(() => notifyNewBooking(booking, teamEvent));
+  const guestEvent = demoEvent(
+    result.id,
+    booking.slotStart,
+    booking.slotEnd,
+    guestEventText(booking.locale, booking.schoolName),
+  );
+  after(() =>
+    Promise.all([notifyNewBooking(booking, teamEvent), sendBookingConfirmation(booking, guestEvent)]),
+  );
 
   return NextResponse.json({ id: result.id, slotStart: booking.slotStart, slotEnd: booking.slotEnd });
 }
