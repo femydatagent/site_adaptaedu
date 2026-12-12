@@ -1,14 +1,18 @@
 import { buildIcs, type CalendarEvent } from './calendar-links';
 import type { NewBooking } from './booking-store';
+import { buildConfirmationEmail } from './confirmation-email';
+import { escapeHtml, formatBrasilia } from './email-format';
 
 /**
- * Avisa a equipe por e-mail (Resend) quando alguém agenda.
+ * E-mails (Resend) de cada reserva: o aviso para a equipe e a confirmação
+ * para quem agendou.
  *
  * Segue o envio que já funciona no app (adaptaai, src/lib/email.ts): mesmo
  * remetente verificado e versão texto junto do HTML.
  *
- * Fica inativo até existirem RESEND_API_KEY e BOOKING_NOTIFY_EMAIL. Uma falha
- * aqui não desfaz a reserva: ela já está gravada; só registramos o erro.
+ * Sem RESEND_API_KEY nada sai; o aviso à equipe também exige
+ * BOOKING_NOTIFY_EMAIL. Uma falha aqui não desfaz a reserva: ela já está
+ * gravada; só registramos o erro.
  */
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
@@ -20,22 +24,6 @@ const LOCALE_NAMES: Record<NewBooking['locale'], string> = {
   en: 'Inglês — responder em inglês',
   es: 'Espanhol — responder em espanhol',
 };
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function formatBrasilia(iso: string): string {
-  return new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    dateStyle: 'full',
-    timeStyle: 'short',
-  }).format(new Date(iso));
-}
 
 const DEFAULT_FROM = 'Adapta EDU <nao-responda@adaptaedu.com>';
 const FOOTER = 'O convite (.ics) está em anexo. Envie o link da videochamada para o e-mail acima.';
@@ -88,14 +76,19 @@ async function readResendBody(res: Response): Promise<{ id?: string; message?: s
   }
 }
 
-async function postWithRetry(payload: unknown, apiKey: string): Promise<string | undefined> {
+async function postWithRetry(payload: unknown, apiKey: string, idempotencyKey: string): Promise<string | undefined> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
     let status: number | null = null;
     try {
       const res = await fetch(RESEND_ENDPOINT, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          // Uma nova tentativa depois de um timeout não pode virar e-mail duplicado.
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -113,29 +106,72 @@ async function postWithRetry(payload: unknown, apiKey: string): Promise<string |
   throw lastError;
 }
 
-export async function notifyNewBooking(booking: NewBooking, event: CalendarEvent): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const to = process.env.BOOKING_NOTIFY_EMAIL;
-  if (!apiKey || !to) return false;
+function splitAddresses(list: string | undefined): string[] {
+  return (list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+}
 
-  const ics = buildIcs(event);
+/**
+ * Para onde vai a resposta de quem agendou: BOOKING_REPLY_TO ou, sem ela, o
+ * primeiro e-mail da equipe. Nunca o nao-responda, que ninguém lê.
+ */
+export function resolveGuestReplyTo(env: Record<string, string | undefined> = process.env): string | undefined {
+  return env.BOOKING_REPLY_TO?.trim() || env.EMAIL_REPLY_TO?.trim() || splitAddresses(env.BOOKING_NOTIFY_EMAIL)[0];
+}
+
+function icsAttachment(event: CalendarEvent, filename: string) {
+  return { filename, content: Buffer.from(buildIcs(event)).toString('base64') };
+}
+
+async function send(label: string, payload: Record<string, unknown>, apiKey: string, key: string): Promise<boolean> {
   try {
-    const emailId = await postWithRetry(
-      {
-        from: resolveFrom(),
-        to: to.split(',').map((s) => s.trim()).filter(Boolean),
-        reply_to: booking.email,
-        subject: `Demo agendada: ${booking.schoolName} — ${formatBrasilia(booking.slotStart)}`,
-        html: buildHtml(booking),
-        text: buildText(booking),
-        attachments: [{ filename: 'demonstracao-adaptaedu.ics', content: Buffer.from(ics).toString('base64') }],
-      },
-      apiKey,
-    );
-    console.info(`Aviso de agendamento aceito pelo Resend (id ${emailId ?? 'desconhecido'})`);
+    const emailId = await postWithRetry({ from: resolveFrom(), ...payload }, apiKey, key);
+    console.info(`Resend aceitou: ${label} (id ${emailId ?? 'desconhecido'})`);
     return true;
   } catch (error) {
-    console.error('Aviso de agendamento não enviado:', error instanceof Error ? error.message : 'erro desconhecido');
+    console.error(`Falha no envio: ${label}:`, error instanceof Error ? error.message : 'erro desconhecido');
     return false;
   }
+}
+
+/** Aviso para a equipe, em português, com os dados de contato de quem agendou. */
+export async function notifyNewBooking(booking: NewBooking, event: CalendarEvent): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const to = splitAddresses(process.env.BOOKING_NOTIFY_EMAIL);
+  if (!apiKey || to.length === 0) return false;
+
+  return send(
+    'Aviso de agendamento',
+    {
+      to,
+      reply_to: booking.email,
+      subject: `Demo agendada: ${booking.schoolName} — ${formatBrasilia(booking.slotStart)}`,
+      html: buildHtml(booking),
+      text: buildText(booking),
+      attachments: [icsAttachment(event, 'demonstracao-adaptaedu.ics')],
+    },
+    apiKey,
+    `booking-team-${event.uid}`,
+  );
+}
+
+/** Confirmação para quem agendou, no idioma em que usou o site. */
+export async function sendBookingConfirmation(booking: NewBooking, event: CalendarEvent): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return false;
+
+  const email = buildConfirmationEmail(booking, event);
+  const replyTo = resolveGuestReplyTo();
+  return send(
+    'Confirmação de agendamento',
+    {
+      to: [booking.email],
+      ...(replyTo ? { reply_to: replyTo } : {}),
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      attachments: [icsAttachment(event, email.icsFilename)],
+    },
+    apiKey,
+    `booking-guest-${event.uid}`,
+  );
 }
