@@ -4,6 +4,9 @@ import type { NewBooking } from './booking-store';
 /**
  * Avisa a equipe por e-mail (Resend) quando alguém agenda.
  *
+ * Segue o envio que já funciona no app (adaptaai, src/lib/email.ts): mesmo
+ * remetente verificado e versão texto junto do HTML.
+ *
  * Fica inativo até existirem RESEND_API_KEY e BOOKING_NOTIFY_EMAIL. Uma falha
  * aqui não desfaz a reserva: ela já está gravada; só registramos o erro.
  */
@@ -34,8 +37,11 @@ function formatBrasilia(iso: string): string {
   }).format(new Date(iso));
 }
 
-function buildHtml(booking: NewBooking): string {
-  const rows: Array<[string, string]> = [
+const DEFAULT_FROM = 'Adapta EDU <nao-responda@adaptaedu.com>';
+const FOOTER = 'O convite (.ics) está em anexo. Envie o link da videochamada para o e-mail acima.';
+
+function bookingRows(booking: NewBooking): Array<[string, string]> {
+  return [
     ['Quando', `${formatBrasilia(booking.slotStart)} (horário de Brasília)`],
     ['Nome', booking.name],
     ['E-mail', booking.email],
@@ -44,10 +50,29 @@ function buildHtml(booking: NewBooking): string {
     ['Idioma do site', LOCALE_NAMES[booking.locale]],
     ['Observações', booking.notes || '—'],
   ];
-  const body = rows
+}
+
+function buildHtml(booking: NewBooking): string {
+  const body = bookingRows(booking)
     .map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#78716c">${k}</td><td>${escapeHtml(v)}</td></tr>`)
     .join('');
-  return `<h2 style="font-family:sans-serif">Nova demonstração agendada</h2><table style="font-family:sans-serif;font-size:14px">${body}</table><p style="font-family:sans-serif;font-size:13px;color:#78716c">O convite (.ics) está em anexo. Envie o link da videochamada para o e-mail acima.</p>`;
+  return `<h2 style="font-family:sans-serif">Nova demonstração agendada</h2><table style="font-family:sans-serif;font-size:14px">${body}</table><p style="font-family:sans-serif;font-size:13px;color:#78716c">${FOOTER}</p>`;
+}
+
+/** E-mail só-HTML é sinal de spam barato de evitar: sempre vai a versão texto junto. */
+export function buildText(booking: NewBooking): string {
+  const lines = bookingRows(booking).map(([k, v]) => `${k}: ${v}`);
+  return ['Nova demonstração agendada', '', ...lines, '', FOOTER].join('\n');
+}
+
+/**
+ * Remetente. Mesmo endereço que o app (adaptaai) usa e que tem SPF/DKIM
+ * alinhados em adaptaedu.com. Aceita EMAIL_FROM para quem copiou as variáveis
+ * do app. Nunca cair em onboarding@resend.dev: o remetente de teste do Resend
+ * só entrega ao dono da conta e costuma ir para o spam.
+ */
+export function resolveFrom(env: Record<string, string | undefined> = process.env): string {
+  return env.BOOKING_FROM_EMAIL?.trim() || env.EMAIL_FROM?.trim() || DEFAULT_FROM;
 }
 
 /** Lê a mensagem de erro ou o id que o Resend devolve, sem dados pessoais. */
@@ -97,11 +122,12 @@ export async function notifyNewBooking(booking: NewBooking, event: CalendarEvent
   try {
     const emailId = await postWithRetry(
       {
-        from: process.env.BOOKING_FROM_EMAIL || 'AdaptaEDU <onboarding@resend.dev>',
+        from: resolveFrom(),
         to: to.split(',').map((s) => s.trim()).filter(Boolean),
         reply_to: booking.email,
         subject: `Demo agendada: ${booking.schoolName} — ${formatBrasilia(booking.slotStart)}`,
         html: buildHtml(booking),
+        text: buildText(booking),
         attachments: [{ filename: 'demonstracao-adaptaedu.ics', content: Buffer.from(ics).toString('base64') }],
       },
       apiKey,
