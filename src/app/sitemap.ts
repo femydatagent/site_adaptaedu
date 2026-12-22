@@ -43,5 +43,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.3,
   }));
 
-  return [...translated, ...blog, ...legal];
+  // Agendamento: só em português, com endereço próprio.
+  const agendar: MetadataRoute.Sitemap = [
+    { url: `${SITE_URL}/agendar`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+  ];
+
+  return [...translated, ...blog, ...legal, ...agendar];
 }
