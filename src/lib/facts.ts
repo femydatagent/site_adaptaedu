@@ -17,6 +17,8 @@ export const SITE_NAME = 'AdaptaEDU';
 
 export const APP_LOGIN_URL = 'https://app.adaptaedu.com/auth/login';
 export const APP_SIGNUP_URL = 'https://app.adaptaedu.com/auth/sign-up';
+/** Calculadora de adaptações do app, feita para ser incorporada (só em português). */
+export const CALCULATOR_EMBED_URL = 'https://app.adaptaedu.com/embed/calculadora';
 export const DEMO_VIDEO_ID = 'OmWTVbUAGVk';
 
 export const FOUNDING_YEAR = '2024';

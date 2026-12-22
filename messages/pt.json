@@ -879,6 +879,12 @@
       "title": "Seu painel, <hl>seu controle</hl>",
       "subtitle": "Visualize e gerencie tudo em um painel intuitivo projetado para diretores e coordenadores pedagógicos."
     },
+    "calculator": {
+      "title": "Quantos <hl>créditos</hl> sua escola precisa?",
+      "subtitle": "Responda a algumas perguntas sobre turmas e alunos e veja a previsão de créditos por mês e por ano, com o plano indicado para a compra.",
+      "rule": "1 crédito = 1 adaptação: uma atividade adaptada para um perfil.",
+      "frameTitle": "Calculadora de créditos do AdaptaEDU"
+    },
     "benefits": {
       "title": "Por que escolas <hl>escolhem o AdaptaEDU</hl>",
       "items": {

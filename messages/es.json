@@ -879,6 +879,13 @@
       "title": "Tu panel, <hl>tu control</hl>",
       "subtitle": "Visualiza y gestiona todo en un panel intuitivo diseñado para directores y coordinadores pedagógicos."
     },
+    "calculator": {
+      "title": "¿Cuántos <hl>créditos</hl> necesita tu escuela?",
+      "subtitle": "Responde algunas preguntas sobre clases y alumnos y obtén la previsión de créditos por mes y por año, con el plan indicado para la compra.",
+      "rule": "1 crédito = 1 adaptación: una actividad adaptada para un perfil.",
+      "languageNote": "La calculadora está disponible solo en portugués.",
+      "frameTitle": "Calculadora de créditos de AdaptaEDU (en portugués)"
+    },
     "benefits": {
       "title": "Por qué las escuelas <hl>eligen AdaptaEDU</hl>",
       "items": {
