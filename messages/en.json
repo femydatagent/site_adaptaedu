@@ -879,6 +879,13 @@
       "title": "Your dashboard, <hl>your control</hl>",
       "subtitle": "See and manage everything in an intuitive dashboard designed for principals and pedagogical coordinators."
     },
+    "calculator": {
+      "title": "How many <hl>credits</hl> does your school need?",
+      "subtitle": "Answer a few questions about your classes and students to get a monthly and yearly credit estimate, with the plan that fits your purchase.",
+      "rule": "1 credit = 1 adaptation: one activity adapted for one profile.",
+      "languageNote": "The calculator is available in Portuguese only.",
+      "frameTitle": "AdaptaEDU credit calculator (in Portuguese)"
+    },
     "benefits": {
       "title": "Why schools <hl>choose AdaptaEDU</hl>",
       "items": {
