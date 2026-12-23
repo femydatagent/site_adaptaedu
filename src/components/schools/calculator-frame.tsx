@@ -10,6 +10,12 @@ const INITIAL_HEIGHT = 640;
 /**
  * Calculadora do app num iframe. Ela avisa a própria altura por postMessage
  * (só um número), e o quadro acompanha o conteúdo, sem rolagem interna.
+ *
+ * O `allow` libera o que os botões do resultado usam: a área de transferência
+ * para o "Copiar resumo" e o "Copiar link do relatório" (`clipboard-write`) e
+ * a folha de compartilhamento do celular para o "Outros apps…" (`web-share`).
+ * Os recursos vão separados por ponto e vírgula: com espaço, o segundo nome é
+ * lido como a lista de origens do primeiro e bloqueia os dois.
  */
 export default function CalculatorFrame({ title }: { title: string }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -34,7 +40,7 @@ export default function CalculatorFrame({ title }: { title: string }) {
     <iframe
       ref={frameRef}
       title={title}
-      allow="clipboard-write"
+      allow="clipboard-write; web-share"
       loading="lazy"
       style={{ height }}
       className="block w-full border-0"
