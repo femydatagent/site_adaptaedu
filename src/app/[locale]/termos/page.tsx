@@ -117,7 +117,7 @@ export default async function TermosPage({ params }: PtOnlyProps) {
             'As adaptações teste incluídas destinam-se à avaliação inicial da plataforma e são concedidas uma única vez por conta.',
             <>
               Adaptações acima da cota custam{' '}
-              <strong className="text-foreground">R$ 5,00 cada</strong> e são cobradas à parte, mediante
+              <strong className="text-foreground">R$ 8,50 cada</strong> e são cobradas à parte, mediante
               créditos adquiridos na plataforma. O saldo de créditos é consumido apenas depois de
               esgotada a cota do ciclo.
             </>,
